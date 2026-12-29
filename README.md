@@ -1,1 +1,0 @@
-# SkillTutorialNoval-V7
