@@ -1,0 +1,35 @@
+
+name: Uji avatar manusia V7
+on: workflow_dispatch
+jobs:
+  avatar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Buka ZIP bila proyek diunggah sebagai ZIP
+        run: |
+          if [ ! -d scripts ]; then unzip -q SkillTutorialNoval_Universal_V7*.zip && cp -r skilltutorialnoval-universal-v7/. . ; fi
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: Alat uji
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install playwright==1.55.0 && playwright install --with-deps chromium
+          npm pack three@0.170.0 && mkdir -p vendor/three/addons/libs
+          tar -xzf three-0.170.0.tgz -O package/examples/jsm/libs/meshopt_decoder.module.js > vendor/three/addons/libs/meshopt_decoder.module.js
+      - name: Unduh avatar dan klip (MIT)
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download v0.1.0 -R ch-bas/rocketbox-threejs -p rocketbox-threejs-mid.zip -p rocketbox-threejs-animations.zip -p index.json -D /tmp/rb
+          unzip -j /tmp/rb/rocketbox-threejs-mid.zip '*Male_Adult_01.mid.glb' '*LICENSE*' '*CREDITS*' -d assets/avatars
+          unzip -j -o /tmp/rb/rocketbox-threejs-animations.zip '*rocketbox-anims-male.glb' -d assets/avatars
+          python3 -c "import json,hashlib;d=open('assets/avatars/Male_Adult_01.mid.glb','rb').read();h=hashlib.sha256(d).hexdigest();assert h in open('/tmp/rb/index.json').read(),'sha256 tidak cocok';print('sha256 OK',h)"
+          python3 tools/check_avatar.py assets/avatars/Male_Adult_01.mid.glb assets/avatars/rocketbox-anims-male.glb --license "MIT (c) 2020 Microsoft; lihat assets/avatars/LICENSE*"
+      - name: Uji di browser
+        run: python3 tests/real_avatar.py hasil assets/avatars/Male_Adult_01.mid.glb assets/avatars/rocketbox-anims-male.glb
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: hasil-avatar, path: "hasil\nassets\nvendor/three/addons/libs"}
